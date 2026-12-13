@@ -63,6 +63,7 @@ Issue 按涉及的主机系统带有三个标签：`macOS 主机`、`Windows 主
 | --- | --- | --- | --- | --- |
 | 原生桥动作 | `ui/src/api.js`、`desktop/native-actions.json` | `desktop/Cage.swift` | `desktop/windows/MainWindow.cs` | `desktop/linux/cage-desktop.c` |
 | 菜单与快捷键 | `ui/src/workbench-shortcuts.mjs` | `desktop/Cage.swift` 菜单 | `MainWindow.cs`、`TrayMenu.cs` | `cage-desktop.c` 菜单 |
+| 本机多虚拟机管理（本分支的 Mac 完整版） | `internal/workbench/desktop_local_control.go` | `desktop/VirtualMachines.swift`、`internal/workbench/vm_*_darwin.go` | 不适用（依赖 macOS 原生目录授权与独立应用实例） | 不适用（同左） |
 | 窗口位置与外观 | — | `desktop/Cage.swift` | `WindowLayout.cs`、`WindowChrome.cs` | `cage-desktop.c` |
 | 输入法与按键转发 | `ui/src/remote-input.js` | `desktop/NativeInput.swift`、`MacKeyboard.swift` | `desktop/windows/NativeInput.cs` | `desktop/linux/native-input.h` |
 | 剪贴板 | `internal/workbench/shared_clipboard.go` | `desktop/Cage.swift` | `desktop/windows/SharedClipboard.cs` | `cage-desktop.c` |

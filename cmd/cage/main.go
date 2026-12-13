@@ -222,6 +222,12 @@ func run() int {
 		}
 		return 0
 	}
+	if slices.Equal(args, []string{"desktop", "--vm"}) {
+		if workbench.DesktopVM(path, os.Stdin, os.Stdout) != nil {
+			return 1
+		}
+		return 0
+	}
 	if args[0] == "interface-language" {
 		if len(args) == 3 && args[1] == "--seed-windows-id" {
 			id, err := strconv.Atoi(args[2])

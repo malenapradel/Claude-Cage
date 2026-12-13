@@ -172,7 +172,15 @@ function Environment({ context, refresh, children }) {
   const localLost =
     gateway && local && context.connection?.state !== "connected";
   const ready = (local && !localLost) || active;
-  const [expanded, setExpanded] = useState(false);
+  // A Mac profile can already have an SSH session. Show the normal
+  // chooser without disconnecting it or granting the page any host action.
+  const [expanded, setExpanded] = useState(() => Boolean(gateway && remote && window.cageShowLocalChooser));
+  useEffect(() => {
+    if (!gateway || !remote) return;
+    const showChooser = () => setExpanded(true);
+    window.addEventListener("cage-show-local-chooser", showChooser);
+    return () => window.removeEventListener("cage-show-local-chooser", showChooser);
+  }, [gateway, remote]);
   const [hosts, setHosts] = useState([]);
   const [selected, setSelected] = useState(context.host_id || recent());
   const [form, setForm] = useState(null);

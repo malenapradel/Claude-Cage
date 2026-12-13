@@ -39,6 +39,11 @@ func privateProjectDirectories(profile string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	managed, err := managedVMDirectories()
+	if err != nil {
+		return nil, err
+	}
+	directories = append(directories, managed...)
 	directories = append(directories, profile)
 	for _, directory := range directories {
 		physical, err := cage.StoragePhysicalPath(directory)

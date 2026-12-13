@@ -49,6 +49,7 @@ func TestNativeCatalogMatchesSourceKeys(t *testing.T) {
 	callRe := regexp.MustCompile(`\b(?:CageLanguage\.(?:text|format)|InterfaceLanguage\.(?:Text|Format)|ui_text|ui_format)\(\s*("(?:[^"\\]|\\.)*")`)
 	shellFiles := []string{
 		filepath.Join("..", "..", "desktop", "Cage.swift"),
+		filepath.Join("..", "..", "desktop", "VirtualMachines.swift"),
 		filepath.Join("..", "..", "desktop", "windows", "MainWindow.cs"),
 		filepath.Join("..", "..", "desktop", "linux", "cage-desktop.c"),
 	}

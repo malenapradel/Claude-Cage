@@ -55,6 +55,8 @@ Claude Cage 在一个小型的 Debian 13 环境里运行官方 Claude Code 和 C
 
 ## 你可以用它做什么
 
+- **在同一台 Mac 上管理多台本地虚拟机（本分支）。** 点击工作台标题栏「虚拟机管理」，或按 ⌘1，创建或添加独立配置，查看各自状态与资源，单独启停、重启和进入工作台。[使用、构建与回退](docs/guide/local-vms.md)
+
 - **在本机终端使用 Claude Code（v0.2.2 功能）。** `cage login` 打开 Cage 浏览器，供你登录 Claude 账号。在项目目录输入 `cage claude` 即可共享当前文件夹并用默认账号打开会话，支持 Claude Code 原生参数和管道。要只在这次调用使用名为 `sarah` 的账号，输入 `cage sarah`。单独输入 `cage` 可查看帮助。`cage start` 可提前在后台启动 Cage 服务和本机虚拟机，等环境就绪后返回。`cage up` 打开或唤回桌面工作台。用 `cage update` 可直接在终端升级 Cage。v0.2.2 的 npm 包发布后，也可用 `npm install -g claude-cage` 安装。 [终端命令与示例](docs/guide/workbench.md#在本机终端使用-claude-code)
 - **在一个窗口里完成工作。** 用终端运行 Claude Code，用编辑器查看改动，用 Cage 浏览器预览服务和完成登录。
 - **通过插件市场解锁全部能力。** 内置开放的[插件市场（cage-plugins）](https://github.com/Lee-xeo/cage-plugins)，插件 = MCP + 扩展：既能让环境里的 Claude 通过标准 MCP 安全、受控地使用本机能力（如桌面键鼠控制、Office 文档、Blender、命令行工具等），也能通过沙箱页面定制 Cage 工作台。主机插件默认受权限声明与弹窗确认保护。 [插件与插件市场](docs/guide/plugins.md) · [开发规范](docs/plugins.md)

@@ -46,6 +46,14 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     private var controllerNeedsUpdate = false
     private var appUpdater: CageAppUpdater!
     private var desktopUpdateLock: CageUpdateLock?
+    private lazy var vmManager = VMManager()
+    private var vmButton: NSButton?
+    private var profileTitle: String {
+        if let index = CommandLine.arguments.firstIndex(of: "--managed-vm"), index + 1 < CommandLine.arguments.count {
+            return "Cage · " + CommandLine.arguments[index + 1].prefix(8)
+        }
+        return "Cage"
+    }
 
     private struct DesktopEntry {
         let status: String
@@ -106,6 +114,12 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             let scope = args[3] == "always" ? "验证即同意 Codex 记住对此应用的授权，其他使用同一授权的会话也可能受益。" : "验证仅允许本次请求。"
             verifyCodexDecision("授权 Codex 查看和操作「\(label)」(\(bundleID))。\(scope) 请求项目：\(project)")
         }
+        guard VMHelper.matchesLaunch(args) else {
+            let alert = NSAlert()
+            alert.messageText = VMManager.issueText("profile")
+            alert.runModal()
+            return
+        }
         CageProfile.pinEnvironment()
         CageLanguage.refresh()
         NSSetUncaughtExceptionHandler { exception in CageDiagnostics.record("Uncaught native exception: \(exception.name.rawValue): \(exception.reason ?? "")\n\(exception.callStackSymbols.joined(separator: "\n"))") }
@@ -142,7 +156,19 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         NSApp.appearance = mode == "system" ? nil : NSAppearance(named: mode == "dark" ? .darkAqua : .aqua)
         makeMenus()
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 850), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "Cage"
+        window.title = profileTitle
+        if VMHelper.enabled {
+            let accessory = NSTitlebarAccessoryViewController()
+            accessory.layoutAttribute = .right
+            let button = NSButton(title: CageLanguage.text("虚拟机管理"), target: self, action: #selector(showVMManager))
+            button.image = NSImage(systemSymbolName: "square.stack.3d.up", accessibilityDescription: nil)
+            button.imagePosition = .imageLeading
+            button.bezelStyle = .accessoryBarAction
+            button.sizeToFit()
+            accessory.view = button
+            window.addTitlebarAccessoryViewController(accessory)
+            vmButton = button
+        }
         window.titlebarAppearsTransparent = false
         window.backgroundColor = .windowBackgroundColor
         window.minSize = NSSize(width: 820, height: 580)
@@ -210,6 +236,9 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         completeUpdateMenu.isHidden = !controllerNeedsUpdate
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: CageLanguage.text("设置…"), action: #selector(settings), keyEquivalent: ",")
+        if VMHelper.enabled {
+            appMenu.addItem(withTitle: CageLanguage.text("虚拟机管理"), action: #selector(showVMManager), keyEquivalent: "1")
+        }
         if !CageProfile.clientOnly {
             appMenu.addItem(withTitle: CageLanguage.text("安装终端命令…"), action: #selector(installTerminalCommand), keyEquivalent: "")
         }
@@ -254,7 +283,7 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     @objc private func editPaste(){edit("paste",fallback:"paste:")}
     @objc private func editSelectAll(){edit("selectAll",fallback:"selectAll:")}
     private func edit(_ command:String,fallback:String){
-        if nativeFilePanelOpen || window.attachedSheet != nil {
+        if nativeFilePanelOpen || window.attachedSheet != nil || NSApp.keyWindow !== window {
             NSApp.sendAction(Selector(fallback), to: nil, from: self)
             return
         }
@@ -295,7 +324,12 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     @objc private func newTab() { action("newTab") }
     @objc private func newTerminal() { action("newTerminal") }
     @objc private func closeTab() { action("closeTab") }
-    @objc private func closeWindow() { window.close() }
+    @objc private func showVMManager() {
+        vmManager.show(from: window) { [weak self] in
+            self?.webView.evaluateJavaScript("window.dispatchEvent(new Event('cage-show-local-chooser'))", completionHandler: nil)
+        }
+    }
+    @objc private func closeWindow() { (NSApp.keyWindow ?? window).close() }
     @objc private func requestQuit() { NSApp.terminate(nil) }
     @objc private func checkApplicationUpdate() { _ = appUpdater?.handle("check") }
     @objc private func retryConnection() {
@@ -320,9 +354,12 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             previous.removeFromSuperview()
         }
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
+        config.websiteDataStore = VMHelper.dataStore()
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "cage")
         config.userContentController.addUserScript(WKUserScript(source: "window.cageNativeIMEAvailable = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if CommandLine.arguments.dropFirst().first == "--managed-vm" {
+            config.userContentController.addUserScript(WKUserScript(source: "window.cageShowLocalChooser = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         let fresh = WKWebView(frame: .zero, configuration: config)
         fresh.navigationDelegate = self
         fresh.uiDelegate = self
@@ -391,7 +428,7 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             case .success(let entry):
                 self.controllerNeedsUpdate = entry.status != "ready"
                 self.completeUpdateMenu.isHidden = !self.controllerNeedsUpdate
-                let appTitle = "Cage"
+                let appTitle = self.profileTitle
                 self.window.title = self.controllerNeedsUpdate ? CageLanguage.text("Cage（更新待完成）") : appTitle
                 if let url = entry.url { self.expectedPort = url.port!; self.webView.load(URLRequest(url: url)) }
                 else { self.showError(entry.message); self.completeUpdateButton.isHidden = false; self.existingEnvironmentButton.isHidden = false }
@@ -619,7 +656,9 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             retry.title = CageLanguage.text("重试连接")
             existingEnvironmentButton.title = CageLanguage.text("打开现有环境保存文件")
             completeUpdateButton.title = CageLanguage.text("保存后停止环境并完成更新")
-            window.title = controllerNeedsUpdate ? CageLanguage.text("Cage（更新待完成）") : "Cage"
+            window.title = controllerNeedsUpdate ? CageLanguage.text("Cage（更新待完成）") : profileTitle
+            vmButton?.title = CageLanguage.text("虚拟机管理")
+            vmButton?.sizeToFit()
             replyHandler(true, nil)
         case "appearance":
             guard let mode = body["mode"] as? String, ["system", "light", "dark"].contains(mode), let background = body["background"] as? String, background.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil else { replyHandler(nil,"外观参数无效"); return }
