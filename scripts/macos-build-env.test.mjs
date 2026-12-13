@@ -11,6 +11,26 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const envScript = path.join(repoRoot, "scripts", "macos-build-env.sh");
 const bashPath = process.platform === "darwin" ? "/bin/bash" : "bash";
 
+test("Intel CI keeps installed formulae and uses setup-python for Meson", {
+  skip: process.platform === "win32" && spawnSync(bashPath, ["--version"]).status !== 0,
+}, () => {
+  // The Intel image already has the other formulae, some marked outdated.
+  const result = spawnSync(bashPath, ["-c", `
+    brew() {
+      case "$*" in
+        'list --versions libffi') return 1 ;;
+        'list --versions '*) echo "$3 1.0" ;;
+        'install libffi') echo "installed libffi" ;;
+        *) echo "Unexpected Homebrew dependency change: $*" >&2; return 77 ;;
+      esac
+    }
+    python3() { echo "setup-python: $*"; }
+    source scripts/ci-intel-macos-deps.sh
+  `], { cwd: repoRoot, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^installed libffi\nsetup-python: -m pip install .*\/meson-[\d.]+-py3-none-any\.whl#sha256=[0-9a-f]{64}\n$/);
+});
+
 async function createFixture(t, { sdks = [], xcrunScript }) {
   const root = await mkdtemp(path.join(await realpath(os.tmpdir()), "cage-macos-build-env-"));
   t.after(() => rm(root, { recursive: true, force: true }));

@@ -55,24 +55,21 @@ jobs:
         run: |
           node scripts/check-version.mjs
       - name: Install Intel runtime build dependencies
-        run: |
-          brew install glib gettext pcre2 libffi pixman pkgconf meson ninja
-          brew upgrade glib gettext pcre2
+        run: bash scripts/ci-intel-macos-deps.sh
       # The runtime build is incremental inside _output/intel-runtime. The key
-      # names only what changes its compiled files: the build script (with its
-      # pinned source hashes), the Intel-only QEMU patches, the SDK, the
-      # compiler, Python's minor version and the Homebrew packages QEMU links
-      # or builds with. Runner image updates that touch nothing else keep the
-      # cache. The build script also stamps the source tree and build
-      # directory with the patch set, so a stale cache is rebuilt, not reused.
+      # includes the SDK, compiler, build tools, libraries and pinned sources.
+      # The cached Ninja files and QEMU venv can refer to absolute tool paths.
+      # A setup-python patch update can move both Python and Meson.
       - name: Describe the Intel runtime build inputs
         id: runtime-inputs
         run: |
           {
             xcrun --show-sdk-version
             xcrun clang --version | head -n 1
-            python3 -c 'import sys; print("python", *sys.version_info[:2])'
-            brew list --versions pixman libffi gettext pkgconf meson ninja
+            python3 -c 'import sys; print("python", sys.version.split()[0], sys.executable)'
+            command -v meson
+            meson --version
+            brew list --versions pixman libffi gettext pkgconf ninja
           } > "$RUNNER_TEMP/intel-runtime-inputs"
           cat "$RUNNER_TEMP/intel-runtime-inputs"
           printf 'digest=%s\n' "$(shasum -a 256 "$RUNNER_TEMP/intel-runtime-inputs" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -221,9 +218,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install Intel runtime build dependencies
-        run: |
-          brew install glib gettext pcre2 libffi pixman pkgconf meson ninja
-          brew upgrade glib gettext pcre2
+        run: bash scripts/ci-intel-macos-deps.sh
       - name: Build, sign, notarize and verify using a temporary keychain
         env:
           CAGE_BUILD_PYTHON: python3
